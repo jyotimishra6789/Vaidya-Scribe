@@ -11,6 +11,14 @@ npm run dev
 
 Open the Vite URL in Chrome. Microphone and speech-recognition access require user permission and work on `localhost` or a secure HTTPS origin. The demo transcript buttons work without a microphone.
 
+## Run with Docker
+
+```powershell
+docker compose up --build
+```
+
+Open [http://localhost:3000](http://localhost:3000). The container builds the static app and serves it with Nginx; no `.env` file or API key is required. The built-in demo parser works by default. To configure the optional structuring endpoint, set `VITE_STRUCTURING_ENDPOINT` in your environment or `.env` before building. This is a browser-visible endpoint URL, not a place for API keys.
+
 ## Prototype behavior
 
 - React + TypeScript + Vite + Tailwind CSS, with an installable PWA shell.

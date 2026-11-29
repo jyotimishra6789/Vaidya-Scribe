@@ -1,0 +1,10 @@
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        VITE_STRUCTURING_ENDPOINT: ${VITE_STRUCTURING_ENDPOINT:-}
+    ports:
+      - "3000:3000"
+    restart: unless-stopped

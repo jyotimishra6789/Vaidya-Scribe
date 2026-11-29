@@ -1,0 +1,152 @@
+﻿1
+00:00:00,120 --> 00:00:06,291
+Meet Vaidya Scribe: a voice-first
+prescription assistant for small clinics in India.
+
+2
+00:00:06,291 --> 00:00:13,491
+It turns spoken consultations into clear,
+typed drafts while keeping the doctor in control.
+
+3
+00:00:13,491 --> 00:00:15,942
+This is a prototype walkthrough.
+
+4
+00:00:16,762 --> 00:00:25,237
+In busy clinics, a rushed handwritten slip
+can be difficult for patients to follow and for pharmacists to interpret.
+
+5
+00:00:25,237 --> 00:00:28,360
+Useful information can also disappear
+between visits.
+
+6
+00:00:28,360 --> 00:00:34,038
+Vaidya Scribe aims to make the spoken visit
+legible and easier to review.
+
+7
+00:00:34,858 --> 00:00:43,221
+Start with patient details and choose
+whether the patient message should be in Hindi, Marathi or English.
+
+8
+00:00:43,221 --> 00:00:46,665
+The app asks for consent before recording.
+
+9
+00:00:46,665 --> 00:00:52,940
+It is designed to document the clinician’s
+words, not diagnose or recommend treatment.
+
+10
+00:00:53,760 --> 00:01:00,782
+During consultation, the interface is
+designed to show a live transcript, timer and noise meter.
+
+11
+00:01:00,782 --> 00:01:06,868
+This demo includes sample transcripts so it
+can be tested without a microphone.
+
+12
+00:01:06,868 --> 00:01:12,366
+If speech recognition fails, the doctor can
+paste or type the transcript.
+
+13
+00:01:13,186 --> 00:01:23,524
+After transcription, the app builds an
+editable draft with complaints, vitals, diagnosis only if spoken, medicines, advice and follow-up.
+
+14
+00:01:23,524 --> 00:01:30,597
+In the fever example, two medicines are
+structured and no diagnosis is invented.
+
+15
+00:01:30,597 --> 00:01:33,198
+The doctor reviews every field.
+
+16
+00:01:34,018 --> 00:01:41,034
+For uncertain drug names, the prototype
+highlights candidates rather than silently choosing one.
+
+17
+00:01:41,034 --> 00:01:45,892
+Missing required details and dose warnings
+can block confirmation.
+
+18
+00:01:45,892 --> 00:01:52,249
+The bundled medicine list and dose
+thresholds are illustrative, not clinically validated.
+
+19
+00:01:53,069 --> 00:02:02,089
+Once the clinician confirms, the app
+prepares a printable prescription and a message in the patient’s chosen language.
+
+20
+00:02:02,089 --> 00:02:08,103
+WhatsApp opens with the text prefilled, but
+it is never sent automatically.
+
+21
+00:02:08,103 --> 00:02:10,990
+Text-to-speech can read the message aloud.
+
+22
+00:02:11,810 --> 00:02:18,423
+Confirmed visits are saved in this browser
+and can be found through voice or text search.
+
+23
+00:02:18,423 --> 00:02:23,383
+When offline, a transcript and draft can be
+saved on this device.
+
+24
+00:02:23,383 --> 00:02:29,877
+The app does not keep audio, but browser
+speech recognition may process it through its provider.
+
+25
+00:02:30,697 --> 00:02:39,159
+The intended benefits are less retyping,
+more legible prescriptions, clearer patient instructions and a usable visit history.
+
+26
+00:02:39,159 --> 00:02:51,483
+A sensible next step is a shadow-mode clinic
+pilot: doctors review every draft, nothing is sent, and the team measures corrections, time and patient understanding.
+
+27
+00:02:52,303 --> 00:02:53,959
+Important shortcomings remain.
+
+28
+00:02:53,959 --> 00:03:04,453
+The demo uses a deterministic local parser,
+not a production language model; no API key or backend is included.
+
+29
+00:03:04,453 --> 00:03:08,872
+Speech accuracy and drug matching need
+clinical validation.
+
+30
+00:03:08,872 --> 00:03:14,395
+There is no login, encryption at rest or EMR
+integration.
+
+31
+00:03:14,395 --> 00:03:17,709
+This is not for real prescriptions.
+
+32
+00:03:17,709 --> 00:03:20,902
+Vaidya Scribe documents; the doctor decides.

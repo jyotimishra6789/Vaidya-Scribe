@@ -45,6 +45,27 @@ function editDistance(left: string, right: string): number {
   return row[right.length]
 }
 
+function phoneticKey(value: string): string {
+  const token = normalize(value)
+  if (!token) return ''
+  const codes: Record<string, string> = {
+    b: '1', f: '1', p: '1', v: '1',
+    c: '2', g: '2', j: '2', k: '2', q: '2', s: '2', x: '2', z: '2',
+    d: '3', t: '3',
+    l: '4',
+    m: '5', n: '5',
+    r: '6',
+  }
+  let key = token[0]
+  let previous = codes[token[0]] ?? ''
+  for (const letter of token.slice(1)) {
+    const code = codes[letter] ?? ''
+    if (code && code !== previous) key += code
+    previous = code
+  }
+  return key.slice(0, 5)
+}
+
 export function exactDrugName(spoken: string): string | null {
   const token = normalize(spoken)
   return COMMON_DRUGS.find((drug) => normalize(drug) === token) ?? null
@@ -54,9 +75,13 @@ export function matchDrugCandidates(spoken: string): string[] {
   const token = normalize(spoken)
   if (!token) return []
   const matches = COMMON_DRUGS
-    .map((drug, index) => ({ drug, index, distance: editDistance(token, normalize(drug)) }))
-    .filter((match) => match.distance <= Math.max(2, Math.floor(token.length * 0.32)))
-    .sort((left, right) => left.distance - right.distance || left.index - right.index)
+    .map((drug, index) => {
+      const normalizedDrug = normalize(drug)
+      const phonetic = phoneticKey(token) === phoneticKey(normalizedDrug)
+      return { drug, index, distance: editDistance(token, normalizedDrug), phonetic }
+    })
+    .filter((match) => match.distance <= Math.max(2, Math.floor(token.length * 0.32)) || match.phonetic)
+    .sort((left, right) => Number(right.phonetic) - Number(left.phonetic) || left.distance - right.distance || left.index - right.index)
   return matches.slice(0, 3).map((match) => match.drug)
 }
 

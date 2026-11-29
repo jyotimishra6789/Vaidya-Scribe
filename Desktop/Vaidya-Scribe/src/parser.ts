@@ -112,7 +112,43 @@ const createMedicine = (
   }
 }
 
-const has = (text: string, ...words: string[]) => words.some((word) => text.includes(word))
+const has = (text: string, ...words: string[]) => words.some((word) => {
+  if (['bd', 'tds', 'od', 'ac', 'pc'].includes(word)) return new RegExp(`\\b${word}\\b`, 'i').test(text)
+  return text.includes(word)
+})
+
+function medicineContext(text: string, medicineName: string, otherNames: string[]): string {
+  const start = text.indexOf(medicineName)
+  if (start < 0) return ''
+  const contentStart = start + medicineName.length
+  const nextMedicine = otherNames
+    .map((name) => text.indexOf(name, contentStart))
+    .filter((index) => index >= 0)
+    .sort((left, right) => left - right)[0]
+  return text.slice(contentStart, nextMedicine ?? text.length)
+}
+
+function getFrequency(text: string): string {
+  if (has(text, 'teen baar', 'tin vela', 'teen vela', 'three times', '3 times', 'tds')) return '3 times daily'
+  if (has(text, 'bd', 'twice', 'do baar', 'din mein do baar')) return 'Twice daily'
+  if (has(text, 'ek baar', 'once', 'od', 'din mein ek baar')) return 'Once daily'
+  return ''
+}
+
+function getTiming(text: string): string {
+  if (has(text, 'khaane ke baad', 'khane ke baad', 'after food', 'jevanaanantar', 'pc')) return 'After food'
+  if (has(text, 'khaane se pehle', 'khane se pehle', 'before food', 'ac')) return 'Before food'
+  if (has(text, 'subah', 'morning')) return 'Morning'
+  return ''
+}
+
+function getDuration(text: string): string {
+  const numeric = text.match(/\b(\d+)\s*(?:din|days?)\b/i)
+  if (numeric) return `${numeric[1]} days`
+  if (has(text, 'teen din', 'tin divas', 'three days')) return '3 days'
+  if (has(text, 'paanch din', 'five days')) return '5 days'
+  return ''
+}
 
 export function validateDraft(value: unknown): VisitDraft {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Draft is not an object.')
@@ -149,63 +185,72 @@ export function structureTranscript(transcript: string, patient: Patient): Visit
   const medicines: Medicine[] = []
 
   if (has(text, 'ajithromaisin', 'azithromaisin', 'do sau pachaas', 'two hundred fifty')) {
+    const context = medicineContext(text, 'ajithromaisin', [])
     medicines.push(createMedicine(
       'Ajithromaisin',
       '250 mg',
       '250 mg',
-      has(text, 'bd', 'twice', 'do baar') ? 'Twice daily' : '',
+      getFrequency(context),
       '',
-      has(text, 'paanch din', '5 din', 'five days') ? '5 days' : '',
-      { drug: 'low', strength: 'low', dose: 'low', frequency: text.includes('bd') ? 'high' : 'low', duration: has(text, 'paanch din', '5 din', 'five days') ? 'high' : 'low' },
+      getDuration(context),
+      { drug: 'low', strength: 'low', dose: 'low', frequency: getFrequency(context) ? 'high' : 'low', duration: getDuration(context) ? 'high' : 'low' },
       ['Azithromycin', 'Erythromycin', 'Azilsartan'],
     ))
   } else {
     if (has(text, 'paracetamol', 'acetaminophen')) {
+      const medicineName = text.includes('paracetamol') ? 'paracetamol' : 'acetaminophen'
+      const context = medicineContext(text, medicineName, ['azithromycin', 'dolo'])
       const dose = transcript.match(/\b(?:paracetamol|acetaminophen)\s*(\d{2,4})\b/i)?.[1]
+      const frequency = getFrequency(context)
+      const timing = getTiming(context)
+      const duration = getDuration(context)
       medicines.push(createMedicine(
         'Paracetamol', dose ? `${dose} mg` : '', dose ? `${dose} mg` : '',
-        has(text, 'teen baar', 'tin vela', 'three times', 'tds') ? '3 times daily' : '',
-        has(text, 'khaane ke baad', 'khane ke baad', 'after food', 'jevanaanantar') ? 'After food' : '',
-        has(text, '3 din', 'teen din', 'tin divas', 'three days') ? '3 days' : '',
+        frequency, timing, duration,
         {
           strength: dose ? 'high' : 'low',
           dose: dose ? 'high' : 'low',
-          frequency: has(text, 'teen baar', 'tin vela', 'three times', 'tds') ? 'high' : 'low',
-          timing: has(text, 'khaane ke baad', 'khane ke baad', 'after food', 'jevanaanantar') ? 'high' : 'low',
-          duration: has(text, '3 din', 'teen din', 'tin divas', 'three days') ? 'high' : 'low',
+          frequency: frequency ? 'high' : 'low',
+          timing: timing ? 'high' : 'low',
+          duration: duration ? 'high' : 'low',
         },
       ))
     }
     if (has(text, 'azithromycin', 'azithromaisin', 'azitrom')) {
+      const medicineName = text.includes('azithromycin') ? 'azithromycin' : text.includes('azithromaisin') ? 'azithromaisin' : 'azitrom'
+      const context = medicineContext(text, medicineName, ['paracetamol', 'dolo'])
       const dose = transcript.match(/\b(?:azithromycin|azithromaisin|azitrom)\s*(\d{2,4})\b/i)?.[1]
+      const frequency = getFrequency(context)
+      const timing = getTiming(context)
+      const duration = getDuration(context)
       medicines.push(createMedicine(
         'Azithromycin', dose ? `${dose} mg` : '', dose ? `${dose} mg` : '',
-        has(text, 'ek baar', 'once', 'od') ? 'Once daily' : '',
-        has(text, 'subah', 'morning') ? 'Morning' : '',
-        has(text, '3 din', 'teen din', 'three days') ? '3 days' : '',
+        frequency, timing, duration,
         {
           strength: dose ? 'high' : 'low',
           dose: dose ? 'high' : 'low',
-          frequency: has(text, 'ek baar', 'once', 'od') ? 'high' : 'low',
-          timing: has(text, 'subah', 'morning') ? 'high' : 'low',
-          duration: has(text, '3 din', 'teen din', 'three days') ? 'high' : 'low',
+          frequency: frequency ? 'high' : 'low',
+          timing: timing ? 'high' : 'low',
+          duration: duration ? 'high' : 'low',
         },
       ))
     }
     if (has(text, 'dolo')) {
+      const context = medicineContext(text, 'dolo', ['paracetamol', 'azithromycin'])
       const dose = transcript.match(/\bdolo\s*(\d{2,4})\b/i)?.[1]
       const formattedDose = dose ? `${dose} mg` : ''
+      const frequency = getFrequency(context)
+      const timing = getTiming(context)
+      const duration = getDuration(context)
       medicines.push(createMedicine(
         'Dolo', formattedDose, formattedDose,
-        has(text, 'tin vela', 'teen baar', 'three times', 'tds') ? '3 times daily' : '',
-        has(text, 'jevanaanantar', 'khaane ke baad', 'after food') ? 'After food' : '',
-        has(text, 'tin divas', 'teen din', '3 din', 'three days') ? '3 days' : '',
+        frequency, timing, duration,
         {
           strength: dose ? 'high' : 'low',
           dose: dose ? 'high' : 'low',
-          frequency: has(text, 'tin vela', 'teen baar', 'three times', 'tds') ? 'high' : 'low',
-          timing: has(text, 'jevanaanantar', 'khaane ke baad', 'after food') ? 'high' : 'low',
-          duration: has(text, 'tin divas', 'teen din', '3 din', 'three days') ? 'high' : 'low',
+          frequency: frequency ? 'high' : 'low',
+          timing: timing ? 'high' : 'low',
+          duration: duration ? 'high' : 'low',
         },
       ))
     }
@@ -219,12 +264,13 @@ export function structureTranscript(transcript: string, patient: Patient): Visit
     if (!exactName && candidates.length === 0) continue
     if (medicines.some((medicine) => medicine.drug.toLocaleLowerCase() === exactName?.toLocaleLowerCase())) continue
     const amount = `${match[2]} mg`
-    const frequency = has(text, 'teen baar', 'tin vela', 'three times', 'tds') ? '3 times daily'
+    const frequency = has(text, 'teen baar', 'tin vela', 'teen vela', 'three times', '3 times', 'tds') ? '3 times daily'
       : has(text, 'bd', 'twice', 'do baar') ? 'Twice daily'
         : has(text, 'ek baar', 'once', 'od') ? 'Once daily' : ''
     const duration = has(text, '3 din', 'teen din', 'tin divas', 'three days') ? '3 days'
       : has(text, '5 din', 'paanch din', 'five days') ? '5 days' : ''
-    const timing = has(text, 'khaane ke baad', 'khane ke baad', 'after food', 'jevanaanantar') ? 'After food'
+    const timing = has(text, 'khaane ke baad', 'khane ke baad', 'after food', 'jevanaanantar', 'pc') ? 'After food'
+      : has(text, 'khaane se pehle', 'khane se pehle', 'before food', 'ac') ? 'Before food'
       : has(text, 'subah', 'morning') ? 'Morning' : ''
     medicines.push(createMedicine(
       exactName ?? spokenDrug,

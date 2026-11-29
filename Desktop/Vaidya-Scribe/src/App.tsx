@@ -6,11 +6,12 @@ import {
 } from 'lucide-react'
 import { emptyPatient, getBlockingIssues, getDoseInMilligrams, SAMPLE_TRANSCRIPTS, structureConsultation, updateMedicineField } from './parser'
 import { COMMON_DRUG_COUNT } from './drugCatalog'
+import LandingPage from './LandingPage'
 import { createSpeechRecognition, speak, speechLanguage, type SpeechRecognitionLike } from './speech'
 import { deleteDraftSnapshot, deleteVisit, initializeVisits, loadLatestDraftSnapshot, saveDraftSnapshot, type DraftSnapshot, saveVisit } from './storage'
 import type { Language, Medicine, MedicineField, Patient, SavedVisit, VisitDraft } from './types'
 
-type Screen = 'visit' | 'draft' | 'output' | 'history'
+type Screen = 'home' | 'visit' | 'draft' | 'output' | 'history'
 type VoiceMode = 'checkin' | 'checkin-confirm' | 'phone' | 'consultation' | 'push-to-talk' | 'edit' | 'search'
 
 const languageOptions: Language[] = ['Hindi', 'Marathi', 'English']
@@ -115,7 +116,7 @@ function applyVoiceEdit(command: string, draft: VisitDraft): VisitDraft {
 }
 
 function App() {
-  const [screen, setScreen] = useState<Screen>('visit')
+  const [screen, setScreen] = useState<Screen>('home')
   const [patient, setPatient] = useState<Patient>(() => emptyPatient())
   const [consent, setConsent] = useState(false)
   const [voiceConfirmation, setVoiceConfirmation] = useState(false)
@@ -143,6 +144,7 @@ function App() {
   const consultationActiveRef = useRef(false)
   const recognitionFailedRef = useRef(false)
   const queuedDraftRef = useRef<DraftSnapshot | null>(null)
+  const warnedDoseRef = useRef(new Set<string>())
   const toastTimer = useRef<number | null>(null)
 
   const notify = useCallback((message: string) => {
@@ -235,6 +237,21 @@ function App() {
   }, [])
 
   const blockingIssues = useMemo(() => draft ? getBlockingIssues(draft.medicines) : [], [draft])
+  useEffect(() => {
+    if (!draft) return
+    for (const medicine of draft.medicines) {
+      const dose = getDoseInMilligrams(medicine.dose)
+      const drugName = medicine.drug.toLocaleLowerCase()
+      const hasDemoLimit = drugName.includes('paracetamol') || drugName === 'acetaminophen' || ['dolo', 'dolo 650', 'crocin', 'calpol'].includes(drugName)
+      if (!hasDemoLimit || dose === null || dose <= 1000 || medicine.doseAcknowledged) continue
+      const key = `${medicine.id}:${medicine.dose}`
+      if (warnedDoseRef.current.has(key)) continue
+      warnedDoseRef.current.add(key)
+      try { speak('Dose check karein.', draft.patient.language) } catch (error) {
+        console.warn('Dose warning could not be spoken.', error)
+      }
+    }
+  }, [draft])
   const filteredVisits = useMemo(() => {
     const search = query.trim().toLocaleLowerCase()
     if (!search) return visits
@@ -308,6 +325,8 @@ function App() {
       warningSpoken.current = false
     }
     recognition.onresult = (event) => {
+      const lastResult = event.results[event.results.length - 1]
+      if (mode !== 'consultation' && lastResult && !lastResult.isFinal) return
       const spoken = Array.from({ length: event.results.length }, (_, index) => event.results[index][0]?.transcript ?? '').join(' ').trim()
       if (mode === 'consultation') {
         setTranscript(spoken)
@@ -553,6 +572,14 @@ function App() {
     setScreen('visit')
   }
 
+  function startFromLanding() {
+    if (draft && !savedVisit) {
+      setScreen('draft')
+      return
+    }
+    startNewPatient()
+  }
+
   function openWhatsApp() {
     if (!draft) return
     const phone = draft.patient.phone.replace(/\D/g, '')
@@ -585,6 +612,11 @@ function App() {
     notify('Patient details confirmed. Please review before continuing.')
   }
 
+  function setPreferredLanguage(language: Language) {
+    setPatient((current) => ({ ...current, language }))
+    setDraft((current) => current ? { ...current, patient: { ...current.patient, language } } : current)
+  }
+
   function editWithVoice() {
     if (!draft) return
     if (!createSpeechRecognition()) {
@@ -601,7 +633,7 @@ function App() {
           className={`language-button${patient.language === option ? ' active' : ''}`}
           key={option}
           type="button"
-          onClick={() => setPatient((current) => ({ ...current, language: option }))}
+          onClick={() => setPreferredLanguage(option)}
           aria-pressed={patient.language === option}
         >
           {option}
@@ -610,12 +642,21 @@ function App() {
     </div>
   )
 
+  if (screen === 'home') {
+    return (
+      <div className="app-shell">
+        <LandingPage onGetStarted={startFromLanding} />
+        {toast && <div className="toast" role="status">{toast}</div>}
+      </div>
+    )
+  }
+
   return (
     <div className="app-shell">
       <header className="topbar">
-        <a className="brand" href="#" onClick={(event) => { event.preventDefault(); startNewPatient() }}>
+        <a className="brand" href="#" onClick={(event) => { event.preventDefault(); setScreen('home') }}>
           <span className="brand-mark"><Stethoscope size={19} strokeWidth={2.2} /></span>
-          <span><span className="brand-name">Vaidya Scribe</span><span className="brand-caption">Voice-first clinic notes</span></span>
+          <span><span className="brand-name">Vaidya Scribe</span><span className="brand-caption">Voice-first prescription assistant</span></span>
         </a>
         <div className="topbar-right">
           <span className="topbar-clinic">Joshi Family Clinic · Nashik</span>
@@ -628,8 +669,8 @@ function App() {
         <div className="page-heading">
           <div>
             <div className="eyebrow">{screen === 'history' ? 'Patient records' : screen === 'output' ? 'Visit confirmed' : 'Today at the clinic'}</div>
-            <h1>{screen === 'history' ? 'Visit history' : screen === 'draft' ? 'Review the draft' : screen === 'output' ? 'Prescription ready' : 'A calmer kind of care.'}</h1>
-            <p>{screen === 'history' ? 'Search locally saved visits by patient name.' : screen === 'draft' ? 'Check every detail. Nothing is sent until you confirm.' : screen === 'output' ? 'Print a copy or prepare a patient message.' : 'Capture the conversation. We’ll take care of the paperwork.'}</p>
+            <h1>{screen === 'history' ? 'Visit history' : screen === 'draft' ? 'Review the draft' : screen === 'output' ? 'Prescription ready' : 'From conversation to clear prescription.'}</h1>
+            <p>{screen === 'history' ? 'Search locally saved visits by patient name.' : screen === 'draft' ? 'Check every detail. Nothing is sent until you confirm.' : screen === 'output' ? 'Print a copy or prepare a patient message.' : 'Speak naturally. Review every detail before anything is shared.'}</p>
           </div>
           <div className="date-label">{new Intl.DateTimeFormat('en-IN', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date())}</div>
         </div>
@@ -702,6 +743,21 @@ function App() {
               <button className="button button-primary button-block button-large" type="button" disabled={!storageReady || !patient.name.trim()} onClick={startConsultation}>
                 <Mic size={18} /><span className="button-label">Start consultation<span className="button-subtitle">सलाह शुरू करें · Start recording</span></span><ArrowRight size={18} style={{ marginLeft: 'auto' }} />
               </button>
+              {recording && (
+                <div className="voice-panel" aria-live="polite">
+                  <div className="voice-panel-head"><strong>Consultation in progress</strong><span className="record-state live"><span className="record-dot" /> Recording</span></div>
+                  <div className="record-main">
+                    <button className="mic-button recording" type="button" onClick={stopConsultation} aria-label="Stop consultation"><MicOff size={25} /></button>
+                    <p className="record-hint">Speak naturally. You can switch between Hindi and English.</p>
+                  </div>
+                  <div className="record-controls"><span className="timer"><Clock3 size={14} style={{ verticalAlign: '-2px', marginRight: 5 }} />{String(Math.floor(seconds / 60)).padStart(2, '0')}:{String(seconds % 60).padStart(2, '0')}</span><span>Noise <span className="noise-meter" aria-label={`Noise level ${noiseLevel} percent`}>{[0, 1, 2, 3, 4].map((item) => <span className={noiseLevel > item * 19 ? 'active' : ''} key={item} />)}</span></span></div>
+                  {noiseWarning && <div className="noise-warning"><AlertTriangle size={15} /><span>Kamra shor hai. Phone ko mooh ke paas rakhein.</span>{!pushToTalkMode && <button className="button button-secondary compact-button" type="button" onClick={switchToPushToTalk}>Use push-to-talk</button>}</div>}
+                  {pushToTalkMode && <div className="record-main"><button className="button button-primary button-large" type="button" onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); startPushToTalkCapture() }} onPointerUp={stopPushToTalkCapture} onPointerCancel={stopPushToTalkCapture} onKeyDown={(event) => { if (event.key === ' ' || event.key === 'Enter') startPushToTalkCapture() }} onKeyUp={(event) => { if (event.key === ' ' || event.key === 'Enter') stopPushToTalkCapture() }}><Mic size={18} /> Press & hold to talk</button></div>}
+                  <div className="transcript-label"><span>Live transcript</span><small>{patient.language} · {speechLanguage(patient.language)}</small></div>
+                  <textarea className="textarea" value={transcript} onChange={(event) => setTranscript(event.target.value)} placeholder="Listening… partial text stays here" />
+                  <button className="button button-danger button-block" type="button" style={{ marginTop: 10 }} onClick={stopConsultation}><MicOff size={16} /> Stop & review</button>
+                </div>
+              )}
               {!storageReady && <p className="permission-note">Opening private, on-device visit storage…</p>}
               <p className="permission-note">Mic access is used only while recording. If voice recognition is unavailable, paste or type the transcript below.</p>
 
@@ -723,21 +779,6 @@ function App() {
                 <FileText size={16} /> Structure transcript <ArrowRight size={15} />
               </button>
 
-              {recording && (
-                <div className="voice-panel" aria-live="polite">
-                  <div className="voice-panel-head"><strong>Consultation in progress</strong><span className="record-state live"><span className="record-dot" /> Recording</span></div>
-                  <div className="record-main">
-                    <button className="mic-button recording" type="button" onClick={stopConsultation} aria-label="Stop consultation"><MicOff size={25} /></button>
-                    <p className="record-hint">Speak naturally. You can switch between Hindi and English.</p>
-                  </div>
-                  <div className="record-controls"><span className="timer"><Clock3 size={14} style={{ verticalAlign: '-2px', marginRight: 5 }} />{String(Math.floor(seconds / 60)).padStart(2, '0')}:{String(seconds % 60).padStart(2, '0')}</span><span>Noise <span className="noise-meter" aria-label={`Noise level ${noiseLevel} percent`}>{[0, 1, 2, 3, 4].map((item) => <span className={noiseLevel > item * 19 ? 'active' : ''} key={item} />)}</span></span></div>
-                  {noiseWarning && <div className="noise-warning"><AlertTriangle size={15} /><span>Kamra shor hai. Phone ko mooh ke paas rakhein.</span>{!pushToTalkMode && <button className="button button-secondary compact-button" type="button" onClick={switchToPushToTalk}>Use push-to-talk</button>}</div>}
-                  {pushToTalkMode && <div className="record-main"><button className="button button-primary button-large" type="button" onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); startPushToTalkCapture() }} onPointerUp={stopPushToTalkCapture} onPointerCancel={stopPushToTalkCapture} onKeyDown={(event) => { if (event.key === ' ' || event.key === 'Enter') startPushToTalkCapture() }} onKeyUp={(event) => { if (event.key === ' ' || event.key === 'Enter') stopPushToTalkCapture() }}><Mic size={18} /> Press & hold to talk</button></div>}
-                  <div className="transcript-label"><span>Live transcript</span><small>{patient.language} · {speechLanguage(patient.language)}</small></div>
-                  <textarea className="textarea" value={transcript} onChange={(event) => setTranscript(event.target.value)} placeholder="Listening… partial text stays here" />
-                  <button className="button button-danger button-block" type="button" style={{ marginTop: 10 }} onClick={stopConsultation}><MicOff size={16} /> Stop & review</button>
-                </div>
-              )}
             </section>
 
             <aside className="card side-card">
@@ -794,7 +835,8 @@ function App() {
                         <tr key={medicine.id}>
                           {(['drug', 'strength', 'dose', 'frequency', 'timing', 'duration'] as const).map((field) => {
                             const value = medicine[field]
-                            const uncertain = medicine.fieldConfidence[field] !== 'high' || (field === 'drug' && medicine.drugCandidates.length > 0)
+                            const required = field !== 'timing'
+                            const uncertain = (required || value.trim().length > 0) && (medicine.fieldConfidence[field] !== 'high' || (field === 'drug' && medicine.drugCandidates.length > 0))
                             const danger = field === 'dose' && highDose && !medicine.doseAcknowledged
                             const labels: Record<typeof field, string> = { drug: 'Drug', strength: 'Strength', dose: 'Dose', frequency: 'Frequency', timing: 'Timing', duration: 'Duration' }
                             return (
@@ -807,12 +849,12 @@ function App() {
                                   placeholder={field === 'timing' ? 'Optional' : `Enter ${field}`}
                                 />
                                 {uncertain && <span className="field-status"><AlertTriangle size={11} />Check this field</span>}
+                                {uncertain && value.trim() && <button className="review-field-button" type="button" onClick={() => updateMedicine(index, field, value)}>Mark reviewed</button>}
                                 {field === 'drug' && medicine.drugCandidates.length > 0 && <div className="medicine-candidates">{medicine.drugCandidates.map((candidate) => <button className="candidate-chip" type="button" key={candidate} onClick={() => selectCandidate(index, candidate)}>{candidate}</button>)}</div>}
                                 {danger && <span className="field-status red"><AlertTriangle size={11} />Dose check karein</span>}
                               </td>
                             )
                           })}
-                          <td className="screen-reader">{medicine.confidence}</td>
                         </tr>
                       )
                     })}
@@ -851,7 +893,7 @@ function App() {
           </section>
         ) : screen === 'output' && draft ? (
           <section className="card main-card">
-            <div className="inline-alert amber"><CheckCircle2 size={16} /> Confirmed by Dr. Meera Joshi. The patient has not been messaged yet.</div>
+            <div className="inline-alert amber no-print"><CheckCircle2 size={16} /> Confirmed by Dr. Meera Joshi. The patient has not been messaged yet.</div>
             <div className="output-actions">
               <button className="button button-primary" type="button" onClick={openWhatsApp}><Send size={15} /> Send on WhatsApp</button>
               <button className="button button-secondary" type="button" onClick={playPatientMessage}><Volume2 size={15} /> Play message</button>
@@ -880,7 +922,7 @@ function App() {
               <div className="rx-signature"><div className="signature-line">Dr. Meera Joshi · Signature</div></div>
               <p className="reviewed-line">Reviewed by Dr. Meera Joshi · This document records the clinician-reviewed consultation.</p>
             </article>
-            <div className="output-actions no-print"><button className="button button-secondary" type="button" onClick={startNewPatient}><UserRound size={15} /> Start next patient</button><button className="button button-quiet" type="button" onClick={() => setScreen('history')}><History size={15} /> View history</button></div>
+            <div className="output-actions no-print"><button className="button button-secondary" type="button" onClick={startNewPatient}><UserRound size={15} /> Start next patient</button><button className="button button-quiet" type="button" onClick={() => setScreen('history')}><History size={15} /> View history</button><button className="button button-danger" type="button" onClick={() => void removeVisit()}><Trash2 size={15} /> Delete this visit</button></div>
           </section>
         ) : null}
       </main>

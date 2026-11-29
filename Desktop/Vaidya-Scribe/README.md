@@ -14,6 +14,7 @@ Open the Vite URL in Chrome. Microphone and speech-recognition access require us
 ## Prototype behavior
 
 - React + TypeScript + Vite + Tailwind CSS, with an installable PWA shell.
+- A public-facing overview page introduces the voice-first workflow and links into the clinician demo.
 - Uses the browser Web Speech API (`hi-IN`, `mr-IN`, or `en-IN`) and Speech Synthesis when available.
 - Sample transcripts are structured locally by a small, deterministic demo parser. It is not a clinical language model and does not provide diagnoses or treatment recommendations.
 - A same-origin `VITE_STRUCTURING_ENDPOINT` can be configured for a server-side model integration. The app sends the transcript and patient details to that endpoint with a strict JSON schema and the instruction to extract only spoken facts. The returned structure is validated before display. Do not point this at a third-party endpoint or expose model credentials in the browser.

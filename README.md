@@ -127,11 +127,6 @@ Leave it blank to run without a backend. If configured, the endpoint must be a *
 - `vite.config.ts` — Vite, Tailwind, and PWA configuration.
 - `Dockerfile`, `docker-compose.yml`, and `nginx.conf` — container build and web serving.
 
-## Walkthrough materials
-
-- [Narrated walkthrough video](./submission/vaidya-scribe-walkthrough.mp4) — female English voiceover; covers the workflow, benefits, and limitations.
-- [Walkthrough subtitles](./submission/vaidya-scribe-walkthrough.srt)
-- [Voiceover script](./submission/voiceover-script.txt)
 
 ## Limitations and next steps
 
